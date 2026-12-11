@@ -66,11 +66,15 @@ func (b *Bot) passageEmbed(ctx context.Context, lang *i18n.Lang, surahs []quran.
 		}
 		if arabic {
 			if t := a.Text[ArabicEdition]; t != "" {
-				sb.WriteString(t + " ﴿" + arabicDigits(a.Number) + "﴾\n")
+				sb.WriteString(rtl(t+" ﴿"+arabicDigits(a.Number)+"﴾") + "\n")
 			}
 		}
 		if t := a.Text[tr]; t != "" && tr != ArabicEdition {
-			fmt.Fprintf(&sb, "**%d.** %s", a.Number, t)
+			if quran.IsRTL(tr) {
+				fmt.Fprintf(&sb, "%s", rtl(fmt.Sprintf("%s ﴿%d﴾", t, a.Number)))
+			} else {
+				fmt.Fprintf(&sb, "%s", ltr(fmt.Sprintf("**%d.** %s", a.Number, t)))
+			}
 		}
 	}
 	link := quran.ReaderURL(ref, tr)
@@ -78,7 +82,7 @@ func (b *Bot) passageEmbed(ctx context.Context, lang *i18n.Lang, surahs []quran.
 		Title:       fmt.Sprintf("%s %s · %s", s.NameEnglish, ref, s.NameArabic),
 		URL:         link,
 		Color:       Night,
-		Description: clip(sb.String(), 4000, link),
+		Description: clip(lrm+sb.String(), 4000, link),
 		Footer:      &discordgo.MessageEmbedFooter{Text: ed.Label() + " · globalquran.com", IconURL: IconURL},
 	}, nil
 }
@@ -100,6 +104,19 @@ func clip(s string, max int, link string) string {
 	}
 	return strings.TrimSpace(string(r[:cut])) + more
 }
+
+// Discord gives a block of lines one direction, taken from its first letter, so an English line under an
+// Arabic one was laid out right to left ("[All] praise" came out as "] .2All["). Each line is wrapped in a
+// Unicode directional isolate, and the block starts left to right.
+const (
+	lrm = "\u200e"
+	lri = "\u2066"
+	rli = "\u2067"
+	pdi = "\u2069"
+)
+
+func rtl(s string) string { return rli + s + pdi }
+func ltr(s string) string { return lri + s + pdi }
 
 var easternDigits = []rune("٠١٢٣٤٥٦٧٨٩")
 
@@ -215,7 +232,7 @@ func (b *Bot) cmdTafsir(ctx context.Context, r *req) (*Reply, error) {
 	a := ayahs[0]
 	s := surahs[ref.Surah-1]
 	link := quran.ReaderURL(ref, tid)
-	text := a.Text[ArabicEdition] + " ﴿" + arabicDigits(a.Number) + "﴾\n\n" + a.Text[tid]
+	text := rtl(a.Text[ArabicEdition]+" ﴿"+arabicDigits(a.Number)+"﴾") + "\n\n" + rtl(a.Text[tid])
 	e := &discordgo.MessageEmbed{
 		Title: fmt.Sprintf("%s %s — %s · %s", s.NameEnglish, ref, r.lang.T("bot.tafsir"), s.NameArabic), URL: link, Color: Night,
 		Description: clip(text, 4000, link),

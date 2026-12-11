@@ -487,6 +487,16 @@ var DefaultTranslation = map[string]string{
 	"yo": "yo.mikail", "gu": "gu.omari", "sd": "sd.amroti", "fil": "tl.rwwad", "ps": "ps.abdulwali", "ar": "ar.muyassar",
 }
 
+// IsRTL says whether an edition is in a right-to-left script (by its language prefix).
+func IsRTL(edition string) bool {
+	lang, _, _ := strings.Cut(edition, ".")
+	switch lang {
+	case "ar", "ur", "fa", "ps", "sd", "ku", "ug", "dv", "he", "quran-simple", "quran-uthmani":
+		return true
+	}
+	return strings.HasPrefix(edition, "quran-")
+}
+
 // TranslationFor is the edition to show for a server or member: their choice, else their language's usual one.
 func TranslationFor(chosen, lang string) string {
 	if chosen != "" {
