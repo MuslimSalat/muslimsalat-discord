@@ -1,0 +1,68 @@
+# Manual deploy (Actions › deploy › Run workflow) to the GQ server, the same server and Traefik network as the
+# MCP server. Secrets (Settings › Secrets and variables › Actions; or in an environment named "production"):
+#   SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, SSH_USER, SSH_HOST          the server (the same values as the globalquran GitLab group)
+#   DISCORD_TOKEN, DISCORD_APP_ID, DISCORD_PUBLIC_KEY            from the Discord developer portal
+#   MUSLIMSALAT_DISCORD_API_KEY, GLOBALQURAN_DISCORD_API_KEY     the bot's own keys (migration 000048)
+#   SUPPORT_URL, TEST_GUILD_ID                                   optional
+name: deploy
+
+on:
+  workflow_dispatch:
+    inputs:
+      image:
+        description: "Image tag (a commit sha); empty: the commit this runs on"
+        required: false
+      mode:
+        description: "live, or off to remove the bot"
+        required: true
+        default: live
+        type: choice
+        options: [live, off]
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency: deploy
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - name: SSH
+        run: |
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" | tr -d '\r' > ~/.ssh/id && chmod 600 ~/.ssh/id
+          echo "${{ secrets.SSH_KNOWN_HOSTS }}" >> ~/.ssh/known_hosts
+      - name: Deploy
+        env:
+          IMAGE: ghcr.io/muslimsalat/muslimsalat-discord:${{ inputs.image || github.sha }}
+          MODE: ${{ inputs.mode }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID }}
+          DISCORD_PUBLIC_KEY: ${{ secrets.DISCORD_PUBLIC_KEY }}
+          MUSLIMSALAT_DISCORD_API_KEY: ${{ secrets.MUSLIMSALAT_DISCORD_API_KEY }}
+          GLOBALQURAN_DISCORD_API_KEY: ${{ secrets.GLOBALQURAN_DISCORD_API_KEY }}
+          SUPPORT_URL: ${{ secrets.SUPPORT_URL }}
+          TEST_GUILD_ID: ${{ secrets.TEST_GUILD_ID }}
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REGISTRY_USER: ${{ github.actor }}
+        run: |
+          ssh_opts="-i $HOME/.ssh/id -o StrictHostKeyChecking=yes"
+          scp $ssh_opts deploy/deploy.sh "$SSH_USER@$SSH_HOST:/tmp/deploy_muslimsalat_discord.sh"
+          # the secrets go over SSH's standard input, never on a command line
+          {
+            for v in DISCORD_TOKEN DISCORD_APP_ID DISCORD_PUBLIC_KEY MUSLIMSALAT_DISCORD_API_KEY GLOBALQURAN_DISCORD_API_KEY SUPPORT_URL TEST_GUILD_ID REGISTRY_TOKEN REGISTRY_USER; do
+              printf 'export %s=%q\n' "$v" "${!v}"
+            done
+            if [ "$MODE" = off ]; then
+              printf 'bash /tmp/deploy_muslimsalat_discord.sh - off\n'
+            else
+              printf 'bash /tmp/deploy_muslimsalat_discord.sh %q live\n' "$IMAGE"
+            fi
+            printf 's=$?; rm -f /tmp/deploy_muslimsalat_discord.sh; exit $s\n'
+          } | ssh $ssh_opts "$SSH_USER@$SSH_HOST" bash -s

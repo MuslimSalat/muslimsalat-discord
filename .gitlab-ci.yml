@@ -1,0 +1,67 @@
+# The same pipeline for GitLab, if this repository is mirrored into the globalquran group (as the MCP server is):
+# test and build on every push to the default branch; deploying is manual.
+# CI/CD variables: SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS, SSH_USER, SSH_HOST (inherited from the globalquran group),
+# DISCORD_TOKEN, DISCORD_APP_ID, DISCORD_PUBLIC_KEY, MUSLIMSALAT_DISCORD_API_KEY, GLOBALQURAN_DISCORD_API_KEY
+# (mark them masked and protected), and when wanted SUPPORT_URL, TEST_GUILD_ID.
+stages: [test, build, deploy]
+
+variables:
+  IMAGE: "$CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA"
+
+test:
+  stage: test
+  image: golang:1.26
+  script:
+    - test -z "$(gofmt -l .)"
+    - go vet ./...
+    - go test -race ./...
+
+build:
+  stage: build
+  image: docker:latest
+  services: [docker:dind]
+  variables:
+    DOCKER_TLS_CERTDIR: "/certs"
+    DOCKER_HOST: tcp://docker:2376
+    DOCKER_TLS_VERIFY: 1
+    DOCKER_CERT_PATH: "$DOCKER_TLS_CERTDIR/client"
+  before_script:
+    - docker login -u $CI_REGISTRY_USER -p $CI_REGISTRY_PASSWORD $CI_REGISTRY
+  script:
+    - docker build --build-arg VERSION=$CI_COMMIT_SHORT_SHA -t "$IMAGE" --target production .
+    - docker push "$IMAGE"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+.ssh: &ssh
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh-client bash
+    - eval $(ssh-agent -s)
+    - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - echo "$SSH_KNOWN_HOSTS" >> ~/.ssh/known_hosts
+
+deploy:
+  stage: deploy
+  <<: *ssh
+  script:
+    - scp deploy/deploy.sh $SSH_USER@$SSH_HOST:/tmp/deploy_muslimsalat_discord.sh
+    - |
+      bash -c 'for v in CI_JOB_TOKEN DISCORD_TOKEN DISCORD_APP_ID DISCORD_PUBLIC_KEY MUSLIMSALAT_DISCORD_API_KEY GLOBALQURAN_DISCORD_API_KEY SUPPORT_URL TEST_GUILD_ID; do printf "export %s=%q\n" "$v" "${!v}"; done
+      printf "bash /tmp/deploy_muslimsalat_discord.sh %q live; s=\$?; rm -f /tmp/deploy_muslimsalat_discord.sh; exit \$s\n" "$IMAGE"' | ssh $SSH_USER@$SSH_HOST bash -s
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: true
+
+rollback:
+  stage: deploy
+  <<: *ssh
+  script:
+    - scp deploy/deploy.sh $SSH_USER@$SSH_HOST:/tmp/deploy_muslimsalat_discord.sh
+    - ssh $SSH_USER@$SSH_HOST "bash /tmp/deploy_muslimsalat_discord.sh - off; rm -f /tmp/deploy_muslimsalat_discord.sh"
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+      allow_failure: true

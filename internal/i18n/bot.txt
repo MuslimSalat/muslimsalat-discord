@@ -1,0 +1,83 @@
+# The bot's own sentences, in English. A language file (locales/<code>.txt) may translate any of them with the
+# same key; {0}, {1}… are filled in by the bot. Keep Discord markdown (**bold**, <#channel>) as it is.
+
+bot.times_by=Times: {0}
+bot.local_time=Local time
+bot.ramadan_day=Ramadan {0}
+bot.imsak_line=Imsak **{0}** · Fajr **{1}** ends Suhoor
+bot.from_north=from true north
+bot.qibla_how=Face north, then turn {0}° clockwise.
+bot.distance=Distance to the Kaaba
+bot.tomorrow=Tomorrow
+bot.suhoor_iftar_line=Suhoor ends **{0}** · Iftar **{1}**
+bot.moon_note=-# Dates are calculated; the start and end of Ramadan follow local moon sighting. Admins can adjust with `/settings hijri`.
+bot.ramadan_starts=Ramadan is expected to begin on **{0}**, in {1} days, and to end on {2}.
+bot.first_day=First day
+bot.hijri_adjusted=Adjusted by {0} days for local moon sighting.
+bot.hijri_for=For {0}
+
+bot.myplace_forgot=Your saved place is forgotten.
+bot.myplace_none=You have no saved place. Save one with `/myplace place:London` (a city, or latitude,longitude). Only you see it; it is used for your own commands in every server and in DMs.
+bot.myplace_is=Your saved place is **{0}**.
+bot.myplace_saved=Saved: **{0}** ({1}). Times: {2}. Your `/prayertimes`, `/nextprayer`, `/qibla` and `/ramadan` now use it everywhere.
+
+bot.tafsir=Tafsir
+bot.listen=Listen
+bot.recite_surah=The whole surah, recited by {0}. Open the link to listen: {1}
+bot.recite_by=Recited by {0}. Press play on each file.
+
+bot.set_place=This server's place is **{0}** ({1}).\nTimes: **{2}**.
+bot.next_step_reminders=Next: post a reminder at each prayer time with `/settings reminders channel:#adhan`.
+bot.no_reminders_in=There are no reminders in {0}.
+bot.stopped_in=Reminders in {0} have stopped.
+bot.verse_set=An ayah will be posted in {0} every day at {1} ({2}), in {3}.
+bot.verse_off=The daily verse has stopped.
+bot.lang_auto=The bot now answers each member in their own Discord language. Reminders are posted in English.
+bot.lang_set=Language: **{0}**. Reminders and answers use it; the Quran translation is {1} unless one is chosen.
+bot.translation_set=The server's Quran translation is **{0}**.
+bot.hijri_set=Hijri dates (and so the start of Ramadan) are adjusted by **{0}** days.
+bot.clock_set=Times are now written like **{0}**.
+
+bot.reminders_set=Reminders in {0}: **{1}**, for **{2}**.\nTimes: {3}.
+bot.reminders_role=They mention {0}. (The role must allow anyone to mention it: Server Settings › Roles.)
+bot.reminders_before=Also a notice **{0} minutes** before each prayer.
+bot.reminders_ramadan=In Ramadan: a Suhoor reminder **{0} minutes** before Imsak, and Maghrib is marked Iftar.
+bot.reminders_kahf=On Friday morning: a reminder to read Surah al-Kahf.
+bot.reminders_next=First one: **{0}** at **{1}** ({2}).
+bot.reminders_tip=Check the bot may post there with `/settings test`. Change any option by running this again; stop with `/settings stop`.
+
+bot.settings_title=Settings for this server
+bot.not_set=Not set: use `/settings place`
+bot.lang_each=Each member's Discord language
+bot.place=Place
+bot.language=Language
+bot.translation=Quran translation
+bot.hijri_adjust=Hijri adjustment (days)
+bot.clock=Clock
+bot.reminders=Reminders
+bot.none_yet=None yet: `/settings reminders`
+bot.daily_verse=Daily verse
+bot.test_note=A test of how reminders will look here.
+bot.test_ok=Posted a sample in {0}. Reminders will look like that.
+
+bot.prayer_now=It is time for **{0}** in {1} · **{2}**
+bot.sunrise_now=The sun rises at **{0}** in {1}: Fajr time has ended.
+bot.jumuah_note=Jumu'ah Mubarak. Check your mosque for the khutbah time.
+bot.iftar_note=Time to break the fast. Allahumma laka sumtu wa 'ala rizqika aftartu.
+bot.prayer_soon=**{0}** in {1} minutes, at **{2}** in {3}
+bot.suhoor_imsak=Suhoor: **{0} minutes** left. Imsak is at **{1}**; Fajr at **{2}** ends Suhoor, in {3}.
+bot.suhoor_fajr=Suhoor: **{0} minutes** left. Fajr at **{1}** ends Suhoor, in {2}.
+bot.kahf_title=Friday: Surah al-Kahf
+bot.kahf_text=It is Friday. A reminder to read Surah al-Kahf (18) today: [read it on Global Quran]({0}).
+bot.verse_of_day=Verse of the day
+
+bot.help_intro=Prayer times from your **local mosque's own timetable** where there is one (otherwise your country's usual method), adhan reminders in any channel, and the Quran with 100+ translations.
+bot.help_times=Prayer times
+bot.help_times_list=`/prayertimes` today or any day · `/nextprayer` · `/qibla` · `/ramadan` · `/hijri`\n`/myplace` saves your own city for these, in every server and DM.
+bot.help_quran=Quran
+bot.help_quran_list=`/quran 2:255` with any translation, ◀ ▶ to read on · `/tafsir 2:255` · `/recite 2:255` (audio) or `/recite 67` (a whole surah)
+bot.help_setup=Set up (Manage Server)
+bot.help_setup_list=1. `/settings place London`\n2. `/settings reminders channel:#adhan role:@Adhan`\n3. `/settings daily-verse channel:#quran`\nThen `/settings test` and `/settings show`. Also: `language`, `translation`, `hijri`, `clock`.
+bot.help_footer=Free, no votes, no paywall · muslimsalat.com · globalquran.com
+bot.add_to_server=Add to a server
+bot.support=Support
