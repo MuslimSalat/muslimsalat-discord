@@ -9,7 +9,8 @@
 #
 # It touches nothing of muslimsalat.com's own routes: the host rule is exactly discord.muslimsalat.com, which
 # Discord calls at /interactions. Needs on the server: the globalquran network.
-# Environment (from GitHub Actions secrets or GitLab CI/CD variables):
+# Environment (from GitHub Actions secrets or GitLab CI/CD variables, or by hand from /root/.config/muslimsalat-discord.env:
+#   set -a; . /root/.config/muslimsalat-discord.env; set +a; bash deploy.sh muslimsalat-discord:<sha>):
 #   DISCORD_TOKEN, DISCORD_APP_ID, DISCORD_PUBLIC_KEY   from the Discord developer portal
 #   MUSLIMSALAT_DISCORD_API_KEY   the bot's MuslimSalat key (ms_discord_...), sent as X-API-Key
 #   GLOBALQURAN_DISCORD_API_KEY   the bot's Global Quran key (gq_discord_...), sent as X-API-Key
@@ -42,7 +43,8 @@ if [ -n "${REGISTRY_TOKEN:-}" ]; then
 elif [ -n "${CI_JOB_TOKEN:-}" ]; then
   echo "$CI_JOB_TOKEN" | docker login registry.gitlab.com -u gitlab-ci-token --password-stdin
 fi
-docker pull "$IMAGE"
+# an image built on the server itself (docker build <repo url>) is used as it is
+docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull "$IMAGE"
 docker volume create "$VOLUME" >/dev/null
 # the image runs as uid 1001; a new volume belongs to root
 docker run --rm -v "$VOLUME:/data" alpine:latest chown 1001:1001 /data

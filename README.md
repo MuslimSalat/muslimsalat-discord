@@ -3,10 +3,9 @@
 **Prayer times from your local mosque's own timetable, adhan reminders in any channel, and the Quran in 100+ translations.**
 Free and open source, with no votes, no paywall and no premium tier.
 
-[**Add to your server**](https://discord.com/oauth2/authorize?client_id=DISCORD_APP_ID&scope=bot+applications.commands&permissions=52224) · [muslimsalat.com](https://muslimsalat.com) · [globalquran.com](https://globalquran.com)
+[**Add to your server**](https://discord.com/oauth2/authorize?client_id=1580998021397618730&scope=bot+applications.commands&permissions=52224) · [muslimsalat.com](https://muslimsalat.com) · [globalquran.com](https://globalquran.com)
 
-> Until the Discord application exists, `DISCORD_APP_ID` in the link above is a placeholder. The live bot also redirects
-> `https://discord.muslimsalat.com/invite` to the right link.
+> The live bot also redirects `https://discord.muslimsalat.com/invite` to this link.
 
 ---
 
