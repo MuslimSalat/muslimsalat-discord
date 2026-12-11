@@ -75,7 +75,7 @@ func (b *Bot) passageEmbed(ctx context.Context, lang *i18n.Lang, surahs []quran.
 	}
 	link := quran.ReaderURL(ref, tr)
 	return &discordgo.MessageEmbed{
-		Title:       fmt.Sprintf("%s · %s (%s)", s.NameEnglish, s.NameArabic, ref),
+		Title:       fmt.Sprintf("%s %s · %s", s.NameEnglish, ref, s.NameArabic),
 		URL:         link,
 		Color:       Night,
 		Description: clip(sb.String(), 4000, link),
@@ -217,7 +217,7 @@ func (b *Bot) cmdTafsir(ctx context.Context, r *req) (*Reply, error) {
 	link := quran.ReaderURL(ref, tid)
 	text := a.Text[ArabicEdition] + " ﴿" + arabicDigits(a.Number) + "﴾\n\n" + a.Text[tid]
 	e := &discordgo.MessageEmbed{
-		Title: fmt.Sprintf("%s · %s (%s) — %s", s.NameEnglish, s.NameArabic, ref, r.lang.T("bot.tafsir")), URL: link, Color: Night,
+		Title: fmt.Sprintf("%s %s — %s · %s", s.NameEnglish, ref, r.lang.T("bot.tafsir"), s.NameArabic), URL: link, Color: Night,
 		Description: clip(text, 4000, link),
 		Footer:      &discordgo.MessageEmbedFooter{Text: name + " · globalquran.com", IconURL: IconURL},
 	}
@@ -263,7 +263,7 @@ func (b *Bot) cmdRecite(ctx context.Context, r *req) (*Reply, error) {
 		if err != nil {
 			return nil, uerr("%s", err.Error())
 		}
-		e := &discordgo.MessageEmbed{Title: fmt.Sprintf("🔊 %s · %s (%d)", s.NameEnglish, s.NameArabic, n), URL: u, Color: Night,
+		e := &discordgo.MessageEmbed{Title: fmt.Sprintf("🔊 %d. %s · %s", n, s.NameEnglish, s.NameArabic), URL: u, Color: Night,
 			Description: r.lang.T("bot.recite_surah", rec.Name, u),
 			Footer:      &discordgo.MessageEmbedFooter{Text: rec.ID + " · globalquran.com", IconURL: IconURL}}
 		return &Reply{Embeds: []*discordgo.MessageEmbed{e}, Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
@@ -302,7 +302,7 @@ func (b *Bot) cmdRecite(ctx context.Context, r *req) (*Reply, error) {
 			ContentType: "audio/mpeg", Reader: bytes.NewReader(data)})
 	}
 	shown := quran.Ref{Surah: ref.Surah, From: ref.From, To: ref.From + len(files) - 1}
-	e := &discordgo.MessageEmbed{Title: fmt.Sprintf("🔊 %s · %s (%s)", s.NameEnglish, s.NameArabic, shown), URL: quran.ReaderURL(shown, ""),
+	e := &discordgo.MessageEmbed{Title: fmt.Sprintf("🔊 %s %s · %s", s.NameEnglish, shown, s.NameArabic), URL: quran.ReaderURL(shown, ""),
 		Color: Night, Description: r.lang.T("bot.recite_by", rec.Name),
 		Footer: &discordgo.MessageEmbedFooter{Text: rec.ID + " · globalquran.com", IconURL: IconURL}}
 	return &Reply{Embeds: []*discordgo.MessageEmbed{e}, Files: files}, nil

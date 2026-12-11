@@ -340,7 +340,7 @@ func TestQuranAndButtons(t *testing.T) {
 	e := newEnv(t)
 	r := e.run(t, command("", false, "quran", opt("reference", "2:255-257")))
 	s := text(r)
-	for _, want := range []string{"Al-Baqarah", "(2:255-257)", "[quran-simple 2:255]", "**256.** [en.sahih 2:256]", "Saheeh International (en)"} {
+	for _, want := range []string{"Al-Baqarah 2:255-257", "[quran-simple 2:255]", "**256.** [en.sahih 2:256]", "Saheeh International (en)"} {
 		if !strings.Contains(s, want) {
 			t.Errorf("missing %q in\n%s", want, s)
 		}
@@ -353,12 +353,12 @@ func TestQuranAndButtons(t *testing.T) {
 	press := &discordgo.Interaction{Type: discordgo.InteractionMessageComponent, Locale: discordgo.EnglishUS, User: &discordgo.User{ID: "u"},
 		Data: discordgo.MessageComponentInteractionData{CustomID: next.CustomID}}
 	r = e.run(t, press)
-	if !r.Update || !strings.Contains(text(r), "(2:258-260)") {
+	if !r.Update || !strings.Contains(text(r), "2:258-260") {
 		t.Errorf("next page:\n%s", text(r))
 	}
 	// across the end of a surah
 	press.Data = discordgo.MessageComponentInteractionData{CustomID: "q|1|6|7|en.sahih|0|n"}
-	if s := text(e.run(t, press)); !strings.Contains(s, "(2:1-2)") || strings.Contains(s, "quran-simple") {
+	if s := text(e.run(t, press)); !strings.Contains(s, "2:1-2") || strings.Contains(s, "quran-simple") {
 		t.Errorf("next surah:\n%s", s)
 	}
 	for ref, want := range map[string]string{"2:300": "has 286 ayahs", "115:1": "114 surahs", "two": "surah:ayah"} {
@@ -367,7 +367,7 @@ func TestQuranAndButtons(t *testing.T) {
 		}
 	}
 	// at most ten ayahs
-	if s := text(e.run(t, command("", false, "quran", opt("reference", "2:1-50")))); !strings.Contains(s, "(2:1-10)") {
+	if s := text(e.run(t, command("", false, "quran", opt("reference", "2:1-50")))); !strings.Contains(s, "2:1-10") {
 		t.Errorf("cap:\n%s", s)
 	}
 }
