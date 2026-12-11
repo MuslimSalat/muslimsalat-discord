@@ -45,6 +45,8 @@ elif [ -n "${CI_JOB_TOKEN:-}" ]; then
 fi
 # an image built on the server itself (docker build <repo url>) is used as it is
 docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull "$IMAGE"
+# the CI token is short-lived: do not leave it in the server's docker config
+[ -n "${REGISTRY_TOKEN:-}" ] && docker logout "${REGISTRY:-ghcr.io}" >/dev/null 2>&1 || true
 docker volume create "$VOLUME" >/dev/null
 # the image runs as uid 1001; a new volume belongs to root
 docker run --rm -v "$VOLUME:/data" alpine:latest chown 1001:1001 /data
