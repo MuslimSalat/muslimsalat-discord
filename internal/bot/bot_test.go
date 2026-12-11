@@ -20,6 +20,7 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
+	"github.com/MuslimSalat/muslimsalat-discord/internal/adhan"
 	"github.com/MuslimSalat/muslimsalat-discord/internal/fake"
 	"github.com/MuslimSalat/muslimsalat-discord/internal/prayer"
 	"github.com/MuslimSalat/muslimsalat-discord/internal/schedule"
@@ -45,6 +46,15 @@ func (f *fakeDiscord) ChannelMessageSendComplex(ch string, m *discordgo.MessageS
 	}
 	f.posts[ch] = append(f.posts[ch], m)
 	return &discordgo.Message{}, nil
+}
+
+func (f *fakeDiscord) UserChannelCreate(id string, _ ...discordgo.RequestOption) (*discordgo.Channel, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.err != nil {
+		return nil, f.err
+	}
+	return &discordgo.Channel{ID: "dm-" + id}, nil
 }
 
 func (f *fakeDiscord) InteractionResponseEdit(_ *discordgo.Interaction, e *discordgo.WebhookEdit, _ ...discordgo.RequestOption) (*discordgo.Message, error) {
@@ -577,5 +587,146 @@ func TestInviteURL(t *testing.T) {
 	u := InviteURL("1234567890")
 	if u != "https://discord.com/oauth2/authorize?client_id=1234567890&scope=bot+applications.commands&permissions=52224" {
 		t.Error(u)
+	}
+}
+
+func TestRemindMe(t *testing.T) {
+	e := newEnv(t)
+	set := &adhan.Set{}
+	set.Put(&adhan.Recording{URL: adhan.StandardURL, Full: []byte("FULL-ADHAN"), Clip: []byte("CLIP")}, nil)
+	e.b.Adhan = set
+
+	// no place known yet
+	r := e.run(t, command("", false, "remindme", subcmd("on")))
+	if !strings.Contains(r.Content, "Which city") {
+		t.Fatalf("no place: %q", r.Content)
+	}
+	r = e.run(t, command("", false, "remindme", subcmd("on", opt("place", "London"), opt("prayers", "fajr, maghrib"))))
+	if !strings.Contains(r.Content, "Your reminders are on") || !strings.Contains(r.Content, "**Fajr, Maghrib**, for **London, UK**") || !r.Ephemeral {
+		t.Fatalf("on: %q", r.Content)
+	}
+	if w := e.dc.posts["dm-u1"]; len(w) != 1 || !strings.Contains(w[0].Embeds[0].Title, "Prayer reminders are on") {
+		t.Fatalf("welcome DM: %+v", w)
+	}
+	u, ok, _ := e.b.Store.UserReminder("u1")
+	if !ok || u.DMChannelID != "dm-u1" || u.Adhan != "clip" || u.Prayers != store.BitFajr|store.BitMaghrib || u.Method != "" {
+		t.Errorf("stored %+v", u)
+	}
+	if p, _ := e.b.Store.UserPlace("u1"); p != "London" {
+		t.Error("the place given is also saved as the member's place")
+	}
+	// the local mosque rule holds for members too
+	for _, q := range e.api.Requests {
+		if strings.Contains(q, "method=") || strings.Contains(q, "asr=") {
+			t.Errorf("sent %s with no method chosen", q)
+		}
+	}
+
+	// a day of reminders through the real runner: DMs at Fajr and Maghrib, each with the clip and a button
+	snd := &Sender{Bot: e.b}
+	clock := testNow
+	runner := &schedule.Runner{Src: e.b.Times.(schedule.Source), DB: e.b.Store, Out: snd, Now: func() time.Time { return clock },
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	ctx := context.Background()
+	runner.Start(ctx)
+	for end := clock.Add(24 * time.Hour); clock.Before(end); clock = clock.Add(time.Minute) {
+		runner.Tick(ctx)
+	}
+	runner.Stop()
+	dms := e.dc.posts["dm-u1"][1:]
+	if len(dms) != 2 {
+		t.Fatalf("%d reminder DMs, want 2 (Maghrib today, Fajr tomorrow)", len(dms))
+	}
+	for _, m := range dms {
+		if len(m.Files) != 1 || m.Files[0].Name != "adhan.mp3" || len(m.Components) != 1 || m.Content != "" {
+			t.Errorf("reminder DM: %+v", m)
+		}
+		b, _ := io.ReadAll(m.Files[0].Reader)
+		if string(b) != "CLIP" {
+			t.Errorf("attached %q, want the clip", b)
+		}
+	}
+	if !strings.Contains(dms[0].Embeds[0].Title, "Maghrib") || !strings.Contains(dms[0].Embeds[0].Footer.Text, "/remindme off") {
+		t.Errorf("first DM: %+v", dms[0].Embeds[0])
+	}
+
+	// change only the adhan and add a notice before: the prayers stay
+	e.run(t, command("", false, "remindme", subcmd("on", opt("adhan", "off"), opt("before", 10.0))))
+	u, _, _ = e.b.Store.UserReminder("u1")
+	if u.Adhan != "off" || u.PreMinutes != 10 || u.Prayers != store.BitFajr|store.BitMaghrib || u.Place != "London" {
+		t.Errorf("update: %+v", u)
+	}
+	r = e.run(t, command("", false, "remindme", subcmd("test")))
+	last := e.dc.posts["dm-u1"][len(e.dc.posts["dm-u1"])-1]
+	if !strings.Contains(r.Content, "Sent you a sample") || len(last.Files) != 0 {
+		t.Errorf("test with adhan off: %q, files %d", r.Content, len(last.Files))
+	}
+	r = e.run(t, command("", false, "remindme", subcmd("show")))
+	if !strings.Contains(r.Content, "No audio") || !strings.Contains(r.Content, "10 minutes") {
+		t.Errorf("show: %q", r.Content)
+	}
+	r = e.run(t, command("", false, "remindme", subcmd("off")))
+	if !strings.Contains(r.Content, "stopped") {
+		t.Errorf("off: %q", r.Content)
+	}
+	if _, ok, _ := e.b.Store.UserReminder("u1"); ok {
+		t.Error("still subscribed after off")
+	}
+}
+
+func TestRemindMeServerPlaceAndClosedDMs(t *testing.T) {
+	e := newEnv(t)
+	e.run(t, command("g1", true, "settings", subcmd("place", opt("place", "Manchester"), opt("method", "mwl"))))
+	r := e.run(t, command("g1", false, "remindme", subcmd("on")))
+	if !strings.Contains(r.Content, "Manchester") {
+		t.Fatalf("server place: %q", r.Content)
+	}
+	if u, _, _ := e.b.Store.UserReminder("u1"); u.Place != "Manchester" || u.Method != "mwl" {
+		t.Errorf("a member in a server with a place follows its timetable: %+v", u)
+	}
+	e2 := newEnv(t)
+	e2.dc.err = errors.New("HTTP 403 Forbidden, {\"message\": \"Cannot send messages to this user\", \"code\": 50007}")
+	r = e2.run(t, command("", false, "remindme", subcmd("on", opt("place", "London"))))
+	if !strings.Contains(r.Content, "can't send you direct messages") {
+		t.Errorf("closed DMs: %q", r.Content)
+	}
+	if _, ok, _ := e2.b.Store.UserReminder("u1"); ok {
+		t.Error("nothing should be saved when the bot cannot DM the member")
+	}
+}
+
+func TestAdhanOnlyOnPrayers(t *testing.T) {
+	e := newEnv(t)
+	set := &adhan.Set{}
+	set.Put(&adhan.Recording{URL: adhan.StandardURL, Full: []byte("F"), Clip: []byte("C")}, &adhan.Recording{URL: adhan.FajrURL, Full: []byte("FF"), Clip: []byte("FC")})
+	e.b.Adhan = set
+	s := &Sender{Bot: e.b}
+	loc, _ := time.LoadLocation("Europe/London")
+	base := schedule.Event{UserID: "u", Adhan: "clip", Location: loc, Time: testNow, At: testNow, Place: "London, UK", Query: "London", Timetable: "T"}
+	cases := []struct {
+		kind   schedule.Kind
+		prayer string
+		files  int
+		name   string
+	}{
+		{schedule.KindPrayer, "fajr", 1, "adhan-fajr.mp3"},
+		{schedule.KindPrayer, "isha", 1, "adhan.mp3"},
+		{schedule.KindPrayer, "sunrise", 0, ""},
+		{schedule.KindPre, "isha", 0, ""},
+		{schedule.KindSuhoor, "", 0, ""},
+	}
+	for _, c := range cases {
+		ev := base
+		ev.Kind, ev.Prayer, ev.Label = c.kind, c.prayer, c.prayer
+		m := s.Render(context.Background(), ev)
+		if len(m.Files) != c.files || c.files == 1 && m.Files[0].Name != c.name {
+			t.Errorf("%s %s: %d files", c.kind, c.prayer, len(m.Files))
+		}
+	}
+	// a channel reminder (no member) never carries audio
+	ev := base
+	ev.UserID, ev.Kind, ev.Prayer, ev.Label = "", schedule.KindPrayer, "isha", "isha"
+	if m := s.Render(context.Background(), ev); len(m.Files) != 0 {
+		t.Error("channel reminders have no attachment")
 	}
 }

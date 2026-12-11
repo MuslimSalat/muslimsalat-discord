@@ -25,6 +25,7 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
+	"github.com/MuslimSalat/muslimsalat-discord/internal/adhan"
 	"github.com/MuslimSalat/muslimsalat-discord/internal/bot"
 	"github.com/MuslimSalat/muslimsalat-discord/internal/prayer"
 	"github.com/MuslimSalat/muslimsalat-discord/internal/quran"
@@ -79,7 +80,19 @@ func run(log *slog.Logger) error {
 	dg.Identify.Intents = discordgo.IntentsGuilds
 
 	invite := bot.InviteURL(appID)
-	b := &bot.Bot{Store: db, Times: times, Quran: qc, Discord: dg, Log: log, AppID: appID, InviteURL: invite,
+	adhanSet := &adhan.Set{}
+	go func() { // members' reminders attach the adhan; without it they are still sent, as text
+		for i := 0; i < 10; i++ {
+			if err := adhanSet.Load(context.Background(), nil); err == nil {
+				log.Info("adhan recordings loaded")
+				return
+			} else {
+				log.Warn("loading the adhan recordings", "err", err)
+			}
+			time.Sleep(time.Minute)
+		}
+	}()
+	b := &bot.Bot{Store: db, Times: times, Quran: qc, Discord: dg, Adhan: adhanSet, Log: log, AppID: appID, InviteURL: invite,
 		SupportURL: os.Getenv("SUPPORT_URL")}
 	ih := &bot.Interactions{Bot: b, PublicKey: ed25519.PublicKey(pub)}
 	sender := &bot.Sender{Bot: b}

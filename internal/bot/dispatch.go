@@ -16,7 +16,7 @@ func (b *Bot) isEphemeral(in *discordgo.Interaction) bool {
 		return false
 	}
 	switch in.ApplicationCommandData().Name {
-	case "settings", "myplace", "help":
+	case "settings", "myplace", "help", "remindme":
 		return true
 	}
 	return false
@@ -51,6 +51,8 @@ func (b *Bot) Dispatch(ctx context.Context, in *discordgo.Interaction) *Reply {
 			rep, err = b.cmdRecite(ctx, r)
 		case "myplace":
 			rep, err = b.cmdMyPlace(ctx, r)
+		case "remindme":
+			rep, err = b.cmdRemindMe(ctx, r)
 		case "help":
 			rep = b.cmdHelp(r)
 		case "settings":

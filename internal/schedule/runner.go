@@ -27,6 +27,7 @@ type Settings interface {
 	Guilds() (map[string]store.Guild, error)
 	Reminders(guildID string) ([]store.Reminder, error)
 	Verses(guildID string) ([]store.Verse, error)
+	UserReminders() ([]store.UserReminder, error)
 	MarkSent(id string, at time.Time) (bool, error)
 	PruneSent(before time.Time) error
 	DeleteChannel(channelID string) error
@@ -192,8 +193,13 @@ func (r *Runner) plan(ctx context.Context, now time.Time, v int64) {
 		r.Log.Error("reading daily verses", "err", err)
 		return
 	}
+	users, err := r.DB.UserReminders()
+	if err != nil {
+		r.Log.Error("reading members' reminders", "err", err)
+		return
+	}
 	from, to := now.Add(-r.Late), now.Add(r.Horizon)
-	res := Plan(ctx, r.Src, Config{Guilds: guilds, Reminders: rems, Verses: verses}, from, to)
+	res := Plan(ctx, r.Src, Config{Guilds: guilds, Reminders: rems, Verses: verses, Users: users}, from, to)
 	for k, err := range res.Failed {
 		r.Log.Warn("timetable unavailable; its reminders wait for the next plan", "key", k, "err", err)
 	}
@@ -204,7 +210,7 @@ func (r *Runner) plan(ctx context.Context, now time.Time, v int64) {
 	if err := r.DB.PruneSent(now.Add(-72 * time.Hour)); err != nil {
 		r.Log.Warn("pruning sent events", "err", err)
 	}
-	r.Log.Info("planned", "events", len(res.Events), "reminders", len(rems), "verses", len(verses), "failed", len(res.Failed))
+	r.Log.Info("planned", "events", len(res.Events), "reminders", len(rems), "members", len(users), "verses", len(verses), "failed", len(res.Failed))
 	if r.OnPlanned != nil {
 		r.OnPlanned(res)
 	}

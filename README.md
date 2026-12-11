@@ -21,6 +21,7 @@ Free and open source, with no votes, no paywall and no premium tier.
 | 📖 | `/quran 2:255 [translation]` | Arabic and a translation, up to 10 ayahs. **◀ ▶** buttons move through the passage and on into the next surah. |
 | 📚 | `/tafsir 2:255` | Al-Muyassar, al-Jalalayn or al-Baghawi (Arabic). |
 | 🔊 | `/recite 2:255` · `/recite 67` | Ayahs as audio files that play in the chat (up to 5), or a whole surah. There are 40+ reciters. |
+| 🔔 | `/remindme on [place] [prayers] [adhan]` | **Your own reminders:** a direct message at each prayer, wherever you are on Discord, with the adhan attached to play (Fajr's own adhan at Fajr). Choose the opening 30 seconds (default), the full adhan or no audio. You can also add a notice before each prayer, and Suhoor and Iftar in Ramadan. `/remindme test` sends a sample, `/remindme off` stops them. |
 | 📍 | `/myplace London` | Saves your own city. Your commands then use it in every server and in DMs. |
 | ❓ | `/help` | What it does and how to set it up. |
 
@@ -61,7 +62,10 @@ What this bot does better, or that the others lack:
    uses the country's usual method. Every answer says whose timetable it is.
 2. **Reliable adhan reminders in any channel, for anywhere in the world.** Each channel can have its own city and role, an
    optional notice beforehand, and Ramadan and Friday reminders. Each reminder is posted exactly once (see "Reminders at scale").
-3. **Per-member places** (`/myplace`), for servers whose members live in many cities, and user install for DMs.
+3. **Personal reminders with the adhan** (`/remindme`): each member gets a direct message at their own prayer times, with the
+   adhan attached. Discord does not let a bot play sound by itself in a DM, so the message is the alert (Discord's notification
+   sound and a phone notification) and the adhan is one tap away. Also **per-member places** (`/myplace`), for servers whose
+   members live in many cities, and user install for DMs.
 4. **One bot for times and Quran.** It has 100+ translations in about 70 languages, tafsir, recitation audio, a daily verse,
    and ◀ ▶ reading.
 5. **Localised.** Prayer names, dates, the Hijri calendar and Ramadan wording come from muslimsalat.com's own reviewed
@@ -108,12 +112,16 @@ gateway (one connection per shard) ──▶ presence, "removed from server" cle
   is skipped rather than posted stale.
 - If a channel is deleted, or the bot is removed from the server, its reminders stop. A permissions refusal stops them only
   after five in a row, so an admin has time to fix it.
+- The adhan for personal reminders is fetched from muslimsalat.com at start-up and kept in memory, as the full recording and a
+  30-second clip cut at MP3 frame boundaries (`internal/adhan`). The clip is attached by default, so each reminder is about
+  half a megabyte rather than three.
 - Only the process holding `DATA_DIR/leader.lock` posts reminders and keeps the gateway open. During a deploy the new container
   answers commands at once and takes over reminders when the old one exits.
 
 ### What it stores
 
-It keeps each server's settings and reminders, members' `/myplace` (a place name or coordinates), cached timetables, and a
+It keeps each server's settings and reminders, members' `/myplace` (a place name or coordinates) and `/remindme` settings
+(with the ID of the direct-message channel), cached timetables, and a
 72-hour record of posted reminders. It keeps no messages and no member lists, and has no message content intent. See [PRIVACY.md](PRIVACY.md).
 
 ## Run it
@@ -172,6 +180,7 @@ It deploys like the MCP server: same server, same `globalquran` Docker network, 
 > Manchester follows Manchester Central Mosque. Everywhere else it uses your country's usual method. Every answer tells you whose
 > times they are.
 >
+> 🔔 **Your own reminders, with the adhan.** `/remindme on` and the bot messages you at every prayer time for your city, with the adhan to play.
 > 🕌 **Adhan reminders in any channel.** Mention a role if you like, give each channel its own city, and add a notice before each prayer.
 > 🌙 **Ramadan.** A Suhoor reminder before Imsak, Iftar at Maghrib, a day counter, and an adjustment for local moon sighting.
 > 📖 **Quran.** Read any ayah in Arabic with 100+ translations in about 70 languages, with ◀ ▶ to keep reading.

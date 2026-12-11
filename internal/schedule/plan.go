@@ -53,6 +53,9 @@ type Event struct {
 
 	Guild       store.Guild
 	Translation string // KindVerse
+
+	UserID string // a member's own reminder, sent as a direct message
+	Adhan  string // for a member's reminder: clip, full or off
 }
 
 // Source gives the days for a timetable (prayer.Service in production).
@@ -65,6 +68,7 @@ type Config struct {
 	Guilds    map[string]store.Guild
 	Reminders []store.Reminder
 	Verses    []store.Verse
+	Users     []store.UserReminder
 }
 
 // KeyFor is the timetable a reminder follows: its own place (with only the method/Asr it chose), else the
@@ -122,6 +126,22 @@ func Plan(ctx context.Context, src Source, cfg Config, from, to time.Time) PlanR
 			continue
 		}
 		res.Events = append(res.Events, planReminder(r, g, k, t, from, to)...)
+	}
+	for _, u := range cfg.Users {
+		k := prayer.Key{Place: u.Place, Method: u.Method, Asr: u.Asr}
+		if !k.Valid() || u.DMChannelID == "" {
+			continue
+		}
+		t, err := window(k)
+		if err != nil {
+			continue
+		}
+		r := store.Reminder{ChannelID: u.DMChannelID, Place: u.Place, Prayers: u.Prayers, PreMinutes: u.PreMinutes, Ramadan: u.Ramadan, Suhoor: u.Suhoor}
+		g := store.Guild{Lang: u.Lang, Clock24: u.Clock24}
+		for _, e := range planReminder(r, g, k, t, from, to) {
+			e.UserID, e.Adhan = u.UserID, u.Adhan
+			res.Events = append(res.Events, e)
+		}
 	}
 	for _, v := range cfg.Verses {
 		g := cfg.Guilds[v.GuildID]

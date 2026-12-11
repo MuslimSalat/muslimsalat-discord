@@ -1,10 +1,12 @@
 package bot
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/bwmarrin/discordgo"
@@ -31,6 +33,7 @@ const (
 	codeMissingAccess    = 50001
 	codeMissingPerms     = 50013
 	codeCannotSendInVoic = 50008
+	codeCannotDMUser     = 50007 // the member closed DMs or no longer shares a server with the bot
 )
 
 func (s *Sender) Send(ctx context.Context, e schedule.Event) error {
@@ -64,7 +67,7 @@ func (s *Sender) classify(channel string, err error) error {
 	case code == codeUnknownChannel || code == codeUnknownGuild || code == codeCannotSendInVoic || re.Response != nil && re.Response.StatusCode == http.StatusNotFound:
 		delete(s.denied, channel)
 		return fmt.Errorf("%w: %v", schedule.ErrGone, err)
-	case code == codeMissingAccess || code == codeMissingPerms || re.Response != nil && re.Response.StatusCode == http.StatusForbidden:
+	case code == codeMissingAccess || code == codeMissingPerms || code == codeCannotDMUser || re.Response != nil && re.Response.StatusCode == http.StatusForbidden:
 		// permissions can be fixed by an admin, so stop only after several refusals in a row
 		s.denied[channel]++
 		max := s.MaxDeny
@@ -134,6 +137,10 @@ func (s *Sender) Render(ctx context.Context, e schedule.Event) *discordgo.Messag
 		return nil
 	}
 	msg := &discordgo.MessageSend{Embeds: []*discordgo.MessageEmbed{em}, AllowedMentions: &discordgo.MessageAllowedMentions{}}
+	if e.UserID != "" {
+		s.addAdhan(msg, e, lang)
+		em.Footer.Text += " · /remindme off"
+	}
 	if e.RoleID != "" && e.Kind != schedule.KindKahf {
 		msg.Content = "<@&" + e.RoleID + ">"
 		msg.AllowedMentions = &discordgo.MessageAllowedMentions{Roles: []string{e.RoleID}}
@@ -160,4 +167,27 @@ func (s *Sender) renderVerse(ctx context.Context, e schedule.Event, lang *i18n.L
 	return &discordgo.MessageSend{Embeds: []*discordgo.MessageEmbed{em}, AllowedMentions: &discordgo.MessageAllowedMentions{},
 		Components: []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
 			discordgo.Button{Label: "globalquran.com", Style: discordgo.LinkButton, URL: quran.ReaderURL(ref, tr)}}}}}
+}
+
+// addAdhan attaches the adhan to a member's prayer reminder (never to sunrise, Suhoor or a notice before),
+// with a button to the full recording on muslimsalat.com.
+func (s *Sender) addAdhan(msg *discordgo.MessageSend, e schedule.Event, lang *i18n.Lang) {
+	if e.Kind != schedule.KindPrayer || e.Prayer == prayer.Sunrise || e.Adhan == "off" || s.Bot.Adhan == nil {
+		return
+	}
+	rec := s.Bot.Adhan.For(e.Prayer)
+	if rec == nil {
+		return
+	}
+	data, name := rec.Clip, "adhan.mp3"
+	if e.Adhan == "full" {
+		data = rec.Full
+	}
+	if strings.Contains(rec.URL, "fajr") {
+		name = "adhan-fajr.mp3"
+	}
+	msg.Files = []*discordgo.File{{Name: name, ContentType: "audio/mpeg", Reader: bytes.NewReader(data)}}
+	msg.Components = []discordgo.MessageComponent{discordgo.ActionsRow{Components: []discordgo.MessageComponent{
+		discordgo.Button{Label: lang.T("bot.full_adhan"), Style: discordgo.LinkButton, URL: rec.URL},
+	}}}
 }

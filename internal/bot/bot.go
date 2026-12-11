@@ -9,6 +9,7 @@ import (
 
 	"github.com/bwmarrin/discordgo"
 
+	"github.com/MuslimSalat/muslimsalat-discord/internal/adhan"
 	"github.com/MuslimSalat/muslimsalat-discord/internal/prayer"
 	"github.com/MuslimSalat/muslimsalat-discord/internal/quran"
 	"github.com/MuslimSalat/muslimsalat-discord/internal/store"
@@ -36,6 +37,7 @@ type Quran interface {
 type Discord interface {
 	ChannelMessageSendComplex(channelID string, data *discordgo.MessageSend, options ...discordgo.RequestOption) (*discordgo.Message, error)
 	InteractionResponseEdit(interaction *discordgo.Interaction, newresp *discordgo.WebhookEdit, options ...discordgo.RequestOption) (*discordgo.Message, error)
+	UserChannelCreate(recipientID string, options ...discordgo.RequestOption) (*discordgo.Channel, error)
 }
 
 // Bot holds what the handlers need.
@@ -44,6 +46,7 @@ type Bot struct {
 	Times   Times
 	Quran   Quran
 	Discord Discord
+	Adhan   *adhan.Set // recordings attached to members' own reminders; nil: none
 	Log     *slog.Logger
 	Now     func() time.Time
 

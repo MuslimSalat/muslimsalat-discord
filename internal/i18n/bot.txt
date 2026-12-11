@@ -73,7 +73,7 @@ bot.verse_of_day=Verse of the day
 
 bot.help_intro=Prayer times from your **local mosque's own timetable** where there is one (otherwise your country's usual method), adhan reminders in any channel, and the Quran with 100+ translations.
 bot.help_times=Prayer times
-bot.help_times_list=`/prayertimes` today or any day · `/nextprayer` · `/qibla` · `/ramadan` · `/hijri`\n`/myplace` saves your own city for these, in every server and DM.
+bot.help_times_list=`/prayertimes` today or any day · `/nextprayer` · `/qibla` · `/ramadan` · `/hijri`\n`/remindme on` sends **you** a direct message at each prayer, with the adhan.\n`/myplace` saves your own city for these, in every server and DM.
 bot.help_quran=Quran
 bot.help_quran_list=`/quran 2:255` with any translation, ◀ ▶ to read on · `/tafsir 2:255` · `/recite 2:255` (audio) or `/recite 67` (a whole surah)
 bot.help_setup=Set up (Manage Server)
@@ -81,3 +81,17 @@ bot.help_setup_list=1. `/settings place London`\n2. `/settings reminders channel
 bot.help_footer=Free, no votes, no paywall · muslimsalat.com · globalquran.com
 bot.add_to_server=Add to a server
 bot.support=Support
+
+bot.remindme_on=✅ Your reminders are on. I'll send you a direct message at each prayer time.
+bot.remindme_none=You have no reminders. Start them with `/remindme on place:London`.
+bot.remindme_stopped=Your reminders have stopped.
+bot.remindme_cannot_dm=I can't send you direct messages, so reminders can't reach you. In Discord: User Settings › Privacy & Safety (or this server's Privacy Settings), allow direct messages, then try again. ({0})
+bot.remindme_test_ok=Sent you a sample reminder in your direct messages.
+bot.remindme_welcome_title=Prayer reminders are on
+bot.remindme_welcome=I'll message you here at **{0}** for **{1}**.\nTimes: {2}.\nEach message comes with the adhan to play. Stop any time with `/remindme off`.
+bot.remindme_summary=Reminders by direct message: **{0}**, for **{1}**.
+bot.remindme_adhan_clip=Each comes with the opening of the adhan to play, and a button for the full adhan.
+bot.remindme_adhan_full=Each comes with the full adhan to play.
+bot.remindme_adhan_off=No audio: just the message.
+bot.remindme_tip=Change any option by running `/remindme on` again; `/remindme test` sends a sample now; `/remindme off` stops them.
+bot.full_adhan=Full adhan

@@ -73,6 +73,23 @@ type Reminder struct {
 	Kahf       bool // Friday reminder to read Surah al-Kahf
 }
 
+// UserReminder is a member's own subscription: a direct message at each chosen prayer, wherever they are on
+// Discord. Place is the member's (with a method or Asr only if they chose one).
+type UserReminder struct {
+	UserID      string
+	DMChannelID string
+	Place       string
+	Method      string
+	Asr         string
+	Prayers     uint8
+	PreMinutes  int
+	Ramadan     bool
+	Suhoor      int
+	Adhan       string // clip (the opening of the adhan, attached), full, or off
+	Lang        string
+	Clock24     bool
+}
+
 // Verse posts one ayah a day in a channel at an hour of the server's local time.
 type Verse struct {
 	GuildID     string
@@ -96,6 +113,10 @@ CREATE TABLE IF NOT EXISTS reminders (
 CREATE TABLE IF NOT EXISTS verses (
   guild_id TEXT PRIMARY KEY, channel_id TEXT NOT NULL, hour INTEGER NOT NULL, translation TEXT NOT NULL DEFAULT '');
 CREATE TABLE IF NOT EXISTS users (user_id TEXT PRIMARY KEY, place TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS user_reminders (
+  user_id TEXT PRIMARY KEY, dm_channel_id TEXT NOT NULL, place TEXT NOT NULL, method TEXT NOT NULL DEFAULT '',
+  asr TEXT NOT NULL DEFAULT '', prayers INTEGER NOT NULL, pre_minutes INTEGER NOT NULL DEFAULT 0, ramadan INTEGER NOT NULL DEFAULT 1,
+  suhoor INTEGER NOT NULL DEFAULT 30, adhan TEXT NOT NULL DEFAULT 'clip', lang TEXT NOT NULL DEFAULT '', clock24 INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS months (key TEXT NOT NULL, month TEXT NOT NULL, body BLOB NOT NULL, fetched_at INTEGER NOT NULL,
   PRIMARY KEY (key, month));
 CREATE TABLE IF NOT EXISTS sent (id TEXT PRIMARY KEY, at INTEGER NOT NULL);
@@ -291,6 +312,9 @@ func (s *Store) DeleteChannel(channelID string) error {
 		if _, err := tx.Exec(`DELETE FROM reminders WHERE channel_id = ?`, channelID); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(`DELETE FROM user_reminders WHERE dm_channel_id = ?`, channelID); err != nil {
+			return err
+		}
 		_, err := tx.Exec(`DELETE FROM verses WHERE channel_id = ?`, channelID)
 		return err
 	})
@@ -362,6 +386,64 @@ func (s *Store) SetUserPlace(userID, place string) error {
 	return err
 }
 
+// ---------- members' own reminders ----------
+
+const userReminderCols = `user_id, dm_channel_id, place, method, asr, prayers, pre_minutes, ramadan, suhoor, adhan, lang, clock24`
+
+func scanUserReminder(sc interface{ Scan(...any) error }) (UserReminder, error) {
+	var u UserReminder
+	var p, ram, c24 int
+	err := sc.Scan(&u.UserID, &u.DMChannelID, &u.Place, &u.Method, &u.Asr, &p, &u.PreMinutes, &ram, &u.Suhoor, &u.Adhan, &u.Lang, &c24)
+	u.Prayers, u.Ramadan, u.Clock24 = uint8(p), ram == 1, c24 == 1
+	return u, err
+}
+
+func (s *Store) PutUserReminder(u UserReminder) error {
+	return s.write(func(tx *sql.Tx) error {
+		_, err := tx.Exec(`INSERT OR REPLACE INTO user_reminders (`+userReminderCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			u.UserID, u.DMChannelID, u.Place, u.Method, u.Asr, int(u.Prayers), u.PreMinutes, b2i(u.Ramadan), u.Suhoor, u.Adhan, u.Lang, b2i(u.Clock24))
+		return err
+	})
+}
+
+func (s *Store) UserReminder(userID string) (UserReminder, bool, error) {
+	u, err := scanUserReminder(s.db.QueryRow(`SELECT `+userReminderCols+` FROM user_reminders WHERE user_id = ?`, userID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return UserReminder{}, false, nil
+	}
+	return u, err == nil, err
+}
+
+// UserReminders returns every member's subscription.
+func (s *Store) UserReminders() ([]UserReminder, error) {
+	rows, err := s.db.Query(`SELECT ` + userReminderCols + ` FROM user_reminders ORDER BY user_id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []UserReminder
+	for rows.Next() {
+		u, err := scanUserReminder(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+func (s *Store) DeleteUserReminder(userID string) (bool, error) {
+	var n int64
+	err := s.write(func(tx *sql.Tx) error {
+		res, err := tx.Exec(`DELETE FROM user_reminders WHERE user_id = ?`, userID)
+		if err == nil {
+			n, _ = res.RowsAffected()
+		}
+		return err
+	})
+	return n > 0, err
+}
+
 // ---------- timetable cache (prayer.MonthStore) ----------
 
 func (s *Store) LoadMonth(key, month string) ([]byte, time.Time, bool) {
@@ -406,7 +488,7 @@ func (s *Store) PruneSent(t time.Time) error {
 // Stats counts what is set up, for the health page and logs.
 func (s *Store) Stats() (map[string]int, error) {
 	out := map[string]int{}
-	for _, t := range []string{"guilds", "reminders", "verses", "users", "months"} {
+	for _, t := range []string{"guilds", "reminders", "verses", "users", "user_reminders", "months"} {
 		var n int
 		if err := s.db.QueryRow(`SELECT COUNT(*) FROM ` + t).Scan(&n); err != nil {
 			return nil, err
